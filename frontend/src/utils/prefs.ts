@@ -6,7 +6,7 @@ import { watch } from "vue";
 export type RepeatMode = "off" | "one" | "all";
 
 export const UI_SCALE_MIN = 80;
-export const UI_SCALE_MAX = 160;
+export const UI_SCALE_MAX = 200;
 
 export const uiScale = useStorage<number>("fb-ui-scale", 100);
 export const repeatMode = useStorage<RepeatMode>("fb-repeat-mode", "off");

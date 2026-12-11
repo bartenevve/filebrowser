@@ -460,3 +460,100 @@ html[dir="rtl"] #file-selection {
 nav {
   padding-bottom: calc(var(--bar-height) + var(--safe-bottom));
 }
+
+/* --- Accessibility pass ---------------------------------------
+ * Measured against WCAG 2.2 AA: control outlines >= 3:1, bar text
+ * >= 4.5:1, visible keyboard focus, state not carried by colour
+ * alone.                                                        */
+#listing .item .select-box::before {
+  opacity: 1; /* #6f6f6f on #fff = 5.0:1 (was 2.2:1 at 0.55) */
+}
+
+#selection-bar {
+  background: #1565c0; /* white text 5.7:1 (var(--blue) gives 3.1:1) */
+}
+
+/* header checkbox lines up with the row checkboxes below it */
+#listing.list .item.header .select-box {
+  margin-left: -0.35em;
+}
+
+/* "some selected": a dash, not just a blue ring */
+#listing .item.header .select-box.some::after {
+  content: "";
+  position: absolute;
+  width: 0.65em;
+  height: 2px;
+  background: var(--blue);
+}
+
+/* upstream removes every outline; give keyboard users one back */
+.action:focus-visible,
+.select-box:focus-visible,
+#listing .item:focus-visible,
+.device-settings input:focus-visible,
+.device-settings .button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+#selection-bar .action:focus-visible,
+#preview-bar .action:focus-visible,
+#listing .item[aria-selected="true"] .select-box:focus-visible {
+  outline-color: #fff;
+}
+
+/* repeat on/off is also marked by a bar under the icon */
+#preview-bar .action {
+  position: relative;
+}
+
+#preview-bar .action.active::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 0.15em;
+  height: 3px;
+  border-radius: 2px;
+  background: #fff;
+}
+
+#preview-bar .action.active i {
+  background: #1565c0;
+}
+
+.device-settings label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+  cursor: pointer;
+}
+
+.device-settings .button[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #listing .item .select-box::before {
+    transition: none;
+  }
+}
+
+/* narrow phones: drop the invisible sort arrows of inactive columns so
+ * the header labels are not truncated at 360-375px */
+@media (max-width: 450px) {
+  #listing.list .item.header p:not(.active) i {
+    display: none;
+  }
+  #listing.list .item.header .name {
+    width: 37%;
+  }
+  #listing.list .item.header .size {
+    width: 18%;
+  }
+  #listing.list .item.header .modified {
+    width: 45%;
+  }
+}

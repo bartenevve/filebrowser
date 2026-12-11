@@ -185,7 +185,8 @@
     "skip": "Skip",
     "forbiddenError": "Forbidden Error",
     "currentPassword": "Your password",
-    "currentPasswordMessage": "Enter your password to validate this action."
+    "currentPasswordMessage": "Enter your password to validate this action.",
+    "itemsSelected": "{count} selected"
   },
   "search": {
     "images": "Images",
@@ -297,7 +298,8 @@
     "repeatOff": "Off",
     "repeatOne": "Repeat the current file",
     "repeatAll": "Play the folder in a loop",
-    "autoplayMedia": "Start playback automatically when a file is opened"
+    "autoplayMedia": "Start playback automatically when a file is opened",
+    "resetScale": "Reset"
   },
   "sidebar": {
     "diskUsed": "{used} of {total} used",

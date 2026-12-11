@@ -27,6 +27,8 @@
       role="checkbox"
       :aria-checked="isSelected"
       :aria-label="name"
+      tabindex="0"
+      @keydown.enter.space.prevent.stop="toggleSelect"
       @click.stop="toggleSelect"
       @mousedown.stop
       @touchstart.stop

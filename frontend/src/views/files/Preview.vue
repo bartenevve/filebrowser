@@ -116,6 +116,7 @@
         <action
           v-if="isMedia"
           :class="{ active: repeatMode !== 'off' }"
+          :aria-pressed="repeatMode !== 'off'"
           :icon="repeatMode === 'one' ? 'repeat_one' : 'repeat'"
           :label="repeatLabel"
           @action="cycleRepeat"

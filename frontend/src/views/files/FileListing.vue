@@ -52,7 +52,7 @@
         @action="clearSelection"
       />
       <span class="count">
-        {{ t("prompts.filesSelected", fileStore.selectedCount) }}
+        {{ t("prompts.itemsSelected", { count: fileStore.selectedCount }) }}
       </span>
       <action
         icon="select_all"
@@ -122,9 +122,13 @@
           <div class="item header">
             <span
               class="select-box"
-              :class="{ all: allSelected, some: fileStore.selectedCount > 0 }"
+              :class="{ all: allSelected, some: someSelected }"
               role="checkbox"
-              :aria-checked="allSelected"
+              tabindex="0"
+              :aria-checked="
+                allSelected ? 'true' : someSelected ? 'mixed' : 'false'
+              "
+              @keydown.enter.space.prevent.stop="toggleAll"
               :title="t('buttons.selectAll')"
               :aria-label="t('buttons.selectAll')"
               @click.stop="toggleAll"
@@ -915,6 +919,10 @@ const clearSelection = () => {
   fileStore.selected = [];
   fileStore.multiple = false;
 };
+
+const someSelected = computed(
+  () => fileStore.selectedCount > 0 && !allSelected.value
+);
 
 const toggleAll = () => (allSelected.value ? clearSelection() : selectAll());
 

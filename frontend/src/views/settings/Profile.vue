@@ -70,14 +70,16 @@
               :max="UI_SCALE_MAX"
               step="5"
               v-model.number="uiScale"
+              :aria-label="t('settings.interfaceScale')"
             />
             <output>{{ uiScale }}%</output>
             <button
               type="button"
               class="button button--flat"
+              :disabled="uiScale === 100"
               @click="uiScale = 100"
             >
-              100%
+              {{ t("settings.resetScale") }}
             </button>
           </div>
 
@@ -92,12 +94,14 @@
             <option value="all">{{ t("settings.repeatAll") }}</option>
           </select>
           <p>
-            <input
-              type="checkbox"
-              name="autoplayMedia"
-              v-model="autoplayMedia"
-            />
-            {{ t("settings.autoplayMedia") }}
+            <label>
+              <input
+                type="checkbox"
+                name="autoplayMedia"
+                v-model="autoplayMedia"
+              />
+              {{ t("settings.autoplayMedia") }}
+            </label>
           </p>
         </div>
       </div>

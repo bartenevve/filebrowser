@@ -185,7 +185,8 @@
     "skip": "Skip",
     "forbiddenError": "Forbidden Error",
     "currentPassword": "Your password",
-    "currentPasswordMessage": "Enter your password to validate this action."
+    "currentPasswordMessage": "Enter your password to validate this action.",
+    "itemsSelected": "Выбрано: {count}"
   },
   "search": {
     "images": "Изображения",
@@ -294,7 +295,8 @@
     "repeatOff": "Выключен",
     "repeatOne": "Повторять текущий файл",
     "repeatAll": "Проигрывать папку по кругу",
-    "autoplayMedia": "Начинать воспроизведение сразу при открытии файла"
+    "autoplayMedia": "Начинать воспроизведение сразу при открытии файла",
+    "resetScale": "Сбросить"
   },
   "sidebar": {
     "diskUsed": "{used} of {total} used",
