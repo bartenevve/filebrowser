@@ -36,9 +36,6 @@
     "publish": "Опубликовать",
     "rename": "Переименовать",
     "renameAll": "Rename all files (create a copy)",
-    "repeatAll": "Повтор: вся папка",
-    "repeatOff": "Повтор: выключен",
-    "repeatOne": "Повтор: этот файл",
     "replace": "Перезаписать",
     "reportIssue": "Сообщить о проблеме",
     "resumeTransfer": "Resume previous transfer",
@@ -59,7 +56,9 @@
     "switchView": "Вид",
     "toggleSidebar": "Боковая панель",
     "update": "Обновить",
-    "upload": "Загрузить"
+    "upload": "Загрузить",
+    "originalSize": "Исходное качество",
+    "previewSize": "Уменьшенное качество"
   },
   "download": {
     "downloadFile": "Скачать файл",

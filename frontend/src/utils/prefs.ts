@@ -24,7 +24,4 @@ export const applyUiScale = () => {
   document.documentElement.style.fontSize = `${clampScale(uiScale.value)}%`;
 };
 
-export const nextRepeatMode = (mode: RepeatMode): RepeatMode =>
-  mode === "off" ? "one" : mode === "one" ? "all" : "off";
-
 watch(uiScale, applyUiScale, { immediate: true });

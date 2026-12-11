@@ -3,12 +3,6 @@
     <header-bar>
       <action icon="close" :label="$t('buttons.close')" @action="close()" />
       <title>{{ name }}</title>
-      <action
-        :disabled="layoutStore.loading"
-        v-if="isResizeEnabled && fileStore.req?.type === 'image'"
-        :icon="fullSize ? 'photo_size_select_large' : 'hd'"
-        @action="toggleSize"
-      />
     </header-bar>
 
     <div class="loading delayed" v-if="layoutStore.loading">
@@ -20,36 +14,7 @@
     </div>
     <template v-else>
       <div class="preview">
-        <div v-if="isEpub" class="epub-reader">
-          <vue-reader
-            :location="location"
-            :url="previewUrl"
-            :get-rendition="getRendition"
-            :epubInitOptions="{
-              requestCredentials: true,
-            }"
-            :epubOptions="{
-              allowPopups: true,
-            }"
-            @update:location="locationChange"
-          />
-          <div class="size">
-            <button
-              @click="changeSize(Math.max(100, size - 10))"
-              class="reader-button"
-            >
-              <i class="material-icons">remove</i>
-            </button>
-            <button
-              @click="changeSize(Math.min(150, size + 10))"
-              class="reader-button"
-            >
-              <i class="material-icons">add</i>
-            </button>
-            <span>{{ size }}%</span>
-          </div>
-        </div>
-        <CsvViewer v-else-if="isCsv" :content="csvContent" :error="csvError" />
+        <CsvViewer v-if="isCsv" :content="csvContent" :error="csvError" />
         <ExtendedImage
           v-else-if="fileStore.req?.type == 'image'"
           :src="previewUrl"
@@ -103,7 +68,7 @@
       </div>
     </template>
 
-    <!-- Always on screen: navigation + file actions -->
+    <!-- Always on screen: previous, delete, more, next -->
     <div id="preview-bar">
       <action
         class="nav"
@@ -112,61 +77,23 @@
         :label="$t('buttons.previous')"
         @action="prev"
       />
-      <div class="tools" @touchmove.stop>
-        <action
-          v-if="isMedia"
-          :class="{ active: repeatMode !== 'off' }"
-          :aria-pressed="repeatMode !== 'off'"
-          :icon="repeatMode === 'one' ? 'repeat_one' : 'repeat'"
-          :label="repeatLabel"
-          @action="cycleRepeat"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="authStore.user?.perm.rename"
-          icon="mode_edit"
-          :label="$t('buttons.rename')"
-          show="rename"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="isCsv && authStore.user?.perm.modify"
-          icon="edit_note"
-          :label="t('buttons.editAsText')"
-          @action="editAsText"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="authStore.user?.perm.delete"
-          icon="delete"
-          :label="$t('buttons.delete')"
-          @action="deleteFile"
-          id="delete-button"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="authStore.user?.perm.download"
-          icon="file_download"
-          :label="$t('buttons.download')"
-          @action="download"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="
-            ['image', 'audio', 'video'].includes(fileStore.req?.type || '') &&
-            authStore.user?.perm.download
-          "
-          icon="open_in_new"
-          :label="t('buttons.openDirect')"
-          @action="openDirect"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          icon="info"
-          :label="$t('buttons.info')"
-          show="info"
-        />
-      </div>
+      <action
+        :disabled="layoutStore.loading"
+        v-if="authStore.user?.perm.delete"
+        icon="delete"
+        :label="$t('buttons.delete')"
+        @action="deleteFile"
+        id="delete-button"
+      />
+      <action
+        id="preview-more"
+        icon="more_vert"
+        :label="$t('buttons.more')"
+        :disabled="layoutStore.loading || menuItems.length === 0"
+        aria-haspopup="menu"
+        :aria-expanded="menuOpen"
+        @action="menuOpen = !menuOpen"
+      />
       <action
         class="nav"
         icon="chevron_right"
@@ -175,19 +102,33 @@
         @action="next"
       />
     </div>
+
+    <template v-if="menuOpen">
+      <div id="preview-menu-backdrop" @click="menuOpen = false"></div>
+      <div id="preview-menu" role="menu" @touchmove.stop>
+        <button
+          v-for="item in menuItems"
+          :key="item.id"
+          type="button"
+          role="menuitem"
+          @click="runMenuItem(item)"
+        >
+          <i class="material-icons">{{ item.icon }}</i>
+          <span>{{ item.label }}</span>
+        </button>
+      </div>
+    </template>
     <link rel="prefetch" :href="previousRaw" />
     <link rel="prefetch" :href="nextRaw" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useStorage } from "@vueuse/core";
 import { useAuthStore } from "@/stores/auth";
 import { useFileStore } from "@/stores/file";
 import { useLayoutStore } from "@/stores/layout";
 
 import { files as api } from "@/api";
-import { createURL } from "@/api/utils";
 import { resizePreview } from "@/utils/constants";
 import url from "@/utils/url";
 import HeaderBar from "@/components/header/HeaderBar.vue";
@@ -195,62 +136,14 @@ import Action from "@/components/header/Action.vue";
 import ExtendedImage from "@/components/files/ExtendedImage.vue";
 import VideoPlayer from "@/components/files/VideoPlayer.vue";
 import CsvViewer from "@/components/files/CsvViewer.vue";
-import { VueReader } from "vue-reader";
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import type { Rendition } from "epubjs";
-import { getTheme } from "@/utils/theme";
-import { repeatMode, autoplayMedia, nextRepeatMode } from "@/utils/prefs";
+import { repeatMode, autoplayMedia } from "@/utils/prefs";
 import { useI18n } from "vue-i18n";
-import { POSITION, useToast } from "vue-toastification";
 
 // CSV file size limit for preview (5MB)
 // Prevents browser memory issues with large files
 const CSV_MAX_SIZE = 5 * 1024 * 1024;
-
-const location = useStorage("book-progress", 0, undefined, {
-  serializer: {
-    read: (v) => JSON.parse(v),
-    write: (v) => JSON.stringify(v),
-  },
-});
-const size = useStorage("book-size", 120, undefined, {
-  serializer: {
-    read: (v) => JSON.parse(v),
-    write: (v) => JSON.stringify(v),
-  },
-});
-
-const locationChange = (epubcifi: number) => {
-  location.value = epubcifi;
-};
-let rendition: Rendition | null = null;
-const changeSize = (val: number) => {
-  size.value = val;
-  rendition?.themes.fontSize(`${val}%`);
-};
-
-const getRendition = (_rendition: Rendition) => {
-  rendition = _rendition;
-  switch (getTheme()) {
-    case "dark": {
-      rendition.themes.override("color", "rgba(255, 255, 255, 0.6)");
-      break;
-    }
-    case "light": {
-      rendition.themes.override("color", "rgb(111, 111, 111)");
-      break;
-    }
-  }
-  rendition.themes.registerRules("h2Transparent", {
-    "h1,h2,h3,h4": {
-      "background-color": "transparent !important",
-    },
-  });
-  rendition?.themes.fontSize(`${size.value}%`);
-  rendition.themes.select("h2Transparent");
-  rendition.themes.override("background-color", "transparent", true);
-};
 
 const mediaTypes: ResourceType[] = ["image", "video", "audio", "blob"];
 
@@ -300,17 +193,10 @@ const previewUrl = computed(() => {
     return api.getPreviewURL(fileStore.req, "big");
   }
 
-  if (isEpub.value) {
-    return createURL("api/raw" + fileStore.req.path, {});
-  }
-
   return api.getDownloadURL(fileStore.req, true);
 });
 
 const isPdf = computed(() => fileStore.req?.extension.toLowerCase() == ".pdf");
-const isEpub = computed(
-  () => fileStore.req?.extension.toLowerCase() == ".epub"
-);
 const isCsv = computed(
   () =>
     fileStore.req?.extension.toLowerCase() == ".csv" &&
@@ -332,28 +218,66 @@ const videoOptions = computed(() => {
 
 const playable: ResourceType[] = ["video", "audio"];
 
-const isMedia = computed(() =>
-  playable.includes(fileStore.req?.type as ResourceType)
-);
+interface MenuItem {
+  id: string;
+  icon: string;
+  label: string;
+  run: () => void;
+}
 
-const repeatLabel = computed(() =>
-  repeatMode.value === "one"
-    ? t("buttons.repeatOne")
-    : repeatMode.value === "all"
-      ? t("buttons.repeatAll")
-      : t("buttons.repeatOff")
-);
+const menuOpen = ref<boolean>(false);
 
-const $showInfo = useToast();
+// Everything that is not needed on every file lives in the "more" menu.
+const menuItems = computed<MenuItem[]>(() => {
+  const items: MenuItem[] = [];
+  const perm = authStore.user?.perm;
+  const type = fileStore.req?.type || "";
 
-const cycleRepeat = () => {
-  repeatMode.value = nextRepeatMode(repeatMode.value);
-  $showInfo.clear();
-  $showInfo.info(repeatLabel.value, {
-    timeout: 1500,
-    closeButton: false,
-    position: POSITION.BOTTOM_CENTER,
-  });
+  if (perm?.rename)
+    items.push({
+      id: "rename",
+      icon: "mode_edit",
+      label: t("buttons.rename"),
+      run: () => layoutStore.showHover("rename"),
+    });
+  if (perm?.download) {
+    items.push({
+      id: "download",
+      icon: "file_download",
+      label: t("buttons.download"),
+      run: download,
+    });
+    if (["image", "audio", "video"].includes(type))
+      items.push({
+        id: "openDirect",
+        icon: "open_in_new",
+        label: t("buttons.openDirect"),
+        run: openDirect,
+      });
+  }
+  if (isCsv.value && perm?.modify)
+    items.push({
+      id: "editAsText",
+      icon: "edit_note",
+      label: t("buttons.editAsText"),
+      run: editAsText,
+    });
+  if (isResizeEnabled.value && type === "image")
+    items.push({
+      id: "size",
+      icon: fullSize.value ? "photo_size_select_large" : "hd",
+      label: fullSize.value
+        ? t("buttons.previewSize")
+        : t("buttons.originalSize"),
+      run: toggleSize,
+    });
+
+  return items;
+});
+
+const runMenuItem = (item: MenuItem) => {
+  menuOpen.value = false;
+  item.run();
 };
 
 // "Repeat one" is handled by the players themselves (loop). Here we only
@@ -386,6 +310,7 @@ const onMediaEnded = () => {
 let keepPlaying = false;
 
 watch(route, () => {
+  menuOpen.value = false;
   updatePreview();
 });
 
@@ -454,7 +379,8 @@ const key = (event: KeyboardEvent) => {
     if (hasPrevious.value) prev();
   } else if (event.which === 27) {
     // esc
-    close();
+    if (menuOpen.value) menuOpen.value = false;
+    else close();
   }
 };
 const updatePreview = async () => {

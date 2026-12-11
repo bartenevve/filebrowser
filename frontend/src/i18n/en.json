@@ -36,9 +36,6 @@
     "publish": "Publish",
     "rename": "Rename",
     "renameAll": "Rename all files (create a copy)",
-    "repeatAll": "Repeat: whole folder",
-    "repeatOff": "Repeat: off",
-    "repeatOne": "Repeat: this file",
     "replace": "Replace",
     "reportIssue": "Report Issue",
     "resumeTransfer": "Resume previous transfer",
@@ -59,7 +56,9 @@
     "switchView": "Switch view",
     "toggleSidebar": "Toggle sidebar",
     "update": "Update",
-    "upload": "Upload"
+    "upload": "Upload",
+    "originalSize": "Original quality",
+    "previewSize": "Reduced quality"
   },
   "download": {
     "downloadFile": "Download File",

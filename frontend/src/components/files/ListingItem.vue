@@ -297,10 +297,16 @@ const itemClick = (event: Event | KeyboardEvent) => {
     (event as KeyboardEvent).metaKey ||
     (event as KeyboardEvent).shiftKey;
 
-  // Touch: a tap opens; while selecting, a tap adds/removes the item.
-  if (isTouchEvent(event) && !modifier) {
-    if (fileStore.multiple && fileStore.selectedCount > 0) toggleSelect();
-    else open();
+  // Touch, while selecting: a tap adds/removes the item. Otherwise a tap
+  // behaves like a mouse click: it selects, and a double tap opens (or a
+  // single tap opens, if "single click" is enabled in the profile).
+  if (
+    isTouchEvent(event) &&
+    !modifier &&
+    fileStore.multiple &&
+    fileStore.selectedCount > 0
+  ) {
+    toggleSelect();
     return;
   }
 
@@ -338,7 +344,7 @@ const click = (event: Event | KeyboardEvent) => {
 
   setTimeout(() => {
     touches.value = 0;
-  }, 300);
+  }, 400);
 
   touches.value++;
   if (touches.value > 1) {

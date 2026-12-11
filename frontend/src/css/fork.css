@@ -557,3 +557,99 @@ nav {
     width: 45%;
   }
 }
+
+/* --- Preview: fewer, larger controls --------------------------
+ * top: close only; bottom: previous, delete, more, next.        */
+:root {
+  --preview-bar-height: 5em;
+}
+
+#previewer header {
+  height: 5em;
+}
+
+#previewer header > .action i {
+  font-size: 2.25em;
+  padding: 0.3em;
+}
+
+#previewer header > title {
+  font-size: 1.25em;
+}
+
+#previewer .preview {
+  top: 5em;
+  bottom: calc(var(--preview-bar-height) + var(--safe-bottom));
+}
+
+#preview-bar {
+  height: calc(var(--preview-bar-height) + var(--safe-bottom));
+  justify-content: space-between;
+  padding: 0 0.5em var(--safe-bottom);
+}
+
+#preview-bar .action {
+  flex: 0 0 auto;
+}
+
+#preview-bar .action i {
+  font-size: 2.25em;
+  padding: 0.3em;
+}
+
+#preview-menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20000;
+}
+
+#preview-menu {
+  position: absolute;
+  right: 0.75em;
+  bottom: calc(var(--preview-bar-height) + var(--safe-bottom) + 0.5em);
+  z-index: 20001;
+  min-width: 15em;
+  max-width: calc(100% - 1.5em);
+  max-height: 60%;
+  overflow-y: auto;
+  padding: 0.4em 0;
+  background: rgb(38, 38, 38);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.6em;
+  box-shadow: 0 0.5em 1.5em rgba(0, 0, 0, 0.6);
+}
+
+html[dir="rtl"] #preview-menu {
+  right: auto;
+  left: 0.75em;
+}
+
+#preview-menu button {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  width: 100%;
+  min-height: 3.5em;
+  padding: 0.5em 1.25em;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 1.1em;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#preview-menu button i {
+  font-size: 1.6em;
+}
+
+#preview-menu button:hover,
+#preview-menu button:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#preview-menu button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
