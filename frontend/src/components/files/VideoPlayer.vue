@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { ref, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import videojs from "video.js";
 import type Player from "video.js/dist/types/player";
 import "videojs-mobile-ui";
@@ -34,11 +34,31 @@ const props = withDefaults(
     source: string;
     subtitles?: string[];
     options?: any;
+    loop?: boolean;
   }>(),
   {
     options: {},
+    loop: false,
   }
 );
+
+const emit = defineEmits<{
+  (e: "ended"): void;
+}>();
+
+// Repeat can be switched while the video is playing.
+watch(
+  () => props.loop,
+  (value) => player.value?.loop(value)
+);
+
+const replay = () => {
+  if (!player.value) return;
+  player.value.currentTime(0);
+  player.value.play()?.catch(() => {});
+};
+
+defineExpose({ replay });
 
 const source = ref(props.source);
 const sourceType = ref("");
@@ -78,9 +98,11 @@ const initVideoPlayer = async () => {
       props.options,
       langOpt,
       srcOpt,
-      playbackRatesOpt
+      playbackRatesOpt,
+      { loop: props.loop }
     );
     player.value = videojs(videoPlayer.value!, options, () => {});
+    player.value!.on("ended", () => emit("ended"));
 
     // TODO: need to test on mobile
     // @ts-expect-error no ts definition for mobileUi

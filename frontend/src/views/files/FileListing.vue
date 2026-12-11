@@ -11,42 +11,6 @@
       />
 
       <template #actions>
-        <template v-if="!isMobile">
-          <action
-            v-if="headerButtons.share"
-            icon="share"
-            :label="t('buttons.share')"
-            show="share"
-          />
-          <action
-            v-if="headerButtons.rename"
-            icon="mode_edit"
-            :label="t('buttons.rename')"
-            show="rename"
-          />
-          <action
-            v-if="headerButtons.copy"
-            id="copy-button"
-            icon="content_copy"
-            :label="t('buttons.copyFile')"
-            show="copy"
-          />
-          <action
-            v-if="headerButtons.move"
-            id="move-button"
-            icon="forward"
-            :label="t('buttons.moveFile')"
-            show="move"
-          />
-          <action
-            v-if="headerButtons.delete"
-            id="delete-button"
-            icon="delete"
-            :label="t('buttons.delete')"
-            show="delete"
-          />
-        </template>
-
         <action
           v-if="headerButtons.shell"
           icon="code"
@@ -74,53 +38,39 @@
         />
         <action icon="info" :label="t('buttons.info')" show="info" />
         <action
-          icon="check_circle"
-          :label="t('buttons.selectMultiple')"
-          @action="toggleMultipleSelection"
+          icon="select_all"
+          :label="t('buttons.selectAll')"
+          @action="selectAll"
         />
       </template>
     </header-bar>
 
-    <div
-      v-if="isMobile"
-      id="file-selection"
-      :class="{
-        'file-selection-margin-bottom': fileStore.multiple,
-      }"
-    >
-      <span v-if="fileStore.selectedCount > 0">
+    <div v-if="fileStore.selectedCount > 0" id="selection-bar">
+      <action
+        icon="close"
+        :label="t('buttons.clearSelection')"
+        @action="clearSelection"
+      />
+      <span class="count">
         {{ t("prompts.filesSelected", fileStore.selectedCount) }}
       </span>
       <action
-        v-if="headerButtons.share"
-        icon="share"
-        :label="t('buttons.share')"
-        show="share"
+        icon="select_all"
+        :label="t('buttons.selectAll')"
+        @action="selectAll"
       />
+    </div>
+
+    <div id="file-selection">
+      <file-actions />
       <action
-        v-if="headerButtons.rename"
-        icon="mode_edit"
-        :label="t('buttons.rename')"
-        show="rename"
+        v-if="headerButtons.download"
+        icon="file_download"
+        :label="t('buttons.download')"
+        @action="download"
+        :counter="fileStore.selectedCount"
       />
-      <action
-        v-if="headerButtons.copy"
-        icon="content_copy"
-        :label="t('buttons.copyFile')"
-        show="copy"
-      />
-      <action
-        v-if="headerButtons.move"
-        icon="forward"
-        :label="t('buttons.moveFile')"
-        show="move"
-      />
-      <action
-        v-if="headerButtons.delete"
-        icon="delete"
-        :label="t('buttons.delete')"
-        show="delete"
-      />
+      <action icon="info" :label="t('buttons.info')" show="info" />
     </div>
 
     <div v-if="layoutStore.loading">
@@ -170,6 +120,15 @@
       >
         <div>
           <div class="item header">
+            <span
+              class="select-box"
+              :class="{ all: allSelected, some: fileStore.selectedCount > 0 }"
+              role="checkbox"
+              :aria-checked="allSelected"
+              :title="t('buttons.selectAll')"
+              :aria-label="t('buttons.selectAll')"
+              @click.stop="toggleAll"
+            ></span>
             <div>
               <p
                 :class="{ active: nameSorted }"
@@ -320,20 +279,6 @@
           webkitdirectory
           multiple
         />
-
-        <div :class="{ active: fileStore.multiple }" id="multiple-selection">
-          <p>{{ t("files.multipleSelectionEnabled") }}</p>
-          <div
-            @click="() => (fileStore.multiple = false)"
-            tabindex="0"
-            role="button"
-            :title="t('buttons.clear')"
-            :aria-label="t('buttons.clear')"
-            class="action"
-          >
-            <i class="material-icons">clear</i>
-          </div>
-        </div>
       </div>
     </template>
   </div>
@@ -355,6 +300,7 @@ import { Base64 } from "js-base64";
 
 import HeaderBar from "@/components/header/HeaderBar.vue";
 import Action from "@/components/header/Action.vue";
+import FileActions from "@/components/files/FileActions.vue";
 import Search from "@/components/Search.vue";
 import Item from "@/components/files/ListingItem.vue";
 import ContextMenu from "@/components/ContextMenu.vue";
@@ -490,10 +436,6 @@ const headerButtons = computed(() => {
   };
 });
 
-const isMobile = computed(() => {
-  return width.value <= 736;
-});
-
 watch(req, () => {
   // Reset the show value
   showLimit.value = 50;
@@ -559,7 +501,7 @@ const keyEvent = (event: KeyboardEvent) => {
 
   if (event.key === "Escape") {
     // Reset files selection.
-    fileStore.selected = [];
+    clearSelection();
   }
 
   if (event.key === "Delete") {
@@ -598,16 +540,7 @@ const keyEvent = (event: KeyboardEvent) => {
       break;
     case "a":
       event.preventDefault();
-      for (const file of items.value.files) {
-        if (fileStore.selected.indexOf(file.index) === -1) {
-          fileStore.selected.push(file.index);
-        }
-      }
-      for (const dir of items.value.dirs) {
-        if (fileStore.selected.indexOf(dir.index) === -1) {
-          fileStore.selected.push(dir.index);
-        }
-      }
+      selectAll();
       break;
     case "s":
       event.preventDefault();
@@ -965,10 +898,25 @@ const openSearch = () => {
   layoutStore.showHover("search");
 };
 
-const toggleMultipleSelection = () => {
-  fileStore.toggleMultiple();
+const totalItems = computed(() => fileStore.req?.items.length ?? 0);
+
+const allSelected = computed(
+  () => totalItems.value > 0 && fileStore.selectedCount === totalItems.value
+);
+
+const selectAll = () => {
   layoutStore.closeHovers();
+  if (!fileStore.req) return;
+  fileStore.selected = fileStore.req.items.map((item) => item.index);
+  fileStore.multiple = fileStore.selected.length > 0;
 };
+
+const clearSelection = () => {
+  fileStore.selected = [];
+  fileStore.multiple = false;
+};
+
+const toggleAll = () => (allSelected.value ? clearSelection() : selectAll());
 
 const windowsResize = throttle(() => {
   columnsResize();
@@ -1117,16 +1065,12 @@ const handleEmptyAreaClick = (e: MouseEvent) => {
   if (!(target instanceof HTMLElement)) return;
 
   if (target.dataset.clearOnClick === "true") {
-    fileStore.selected = [];
+    clearSelection();
   }
 };
 </script>
 <style scoped>
 #listing {
   min-height: calc(100vh - 8rem);
-}
-
-.file-selection-margin-bottom {
-  margin-bottom: 3.5rem;
 }
 </style>

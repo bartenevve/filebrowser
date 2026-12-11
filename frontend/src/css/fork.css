@@ -1,0 +1,462 @@
+/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
+ * Fork overrides: mobile scale, always-on action bars,       *
+ * selection checkboxes, preview bar.                          *
+ * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+
+:root {
+  --bar-height: 3.5em;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* --- Scale ---------------------------------------------------
+ * The page itself never zooms: a zoomed visual viewport pushes
+ * every position:fixed control (header, action bar, prev/next)
+ * off screen with no way to pan back. Size is controlled by the
+ * "Interface scale" setting (root font-size) instead; images
+ * keep their own pinch-zoom inside the previewer.
+ * touch-action also covers Chrome's "Force enable zoom".       */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: pan-x pan-y;
+}
+
+body {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+
+nav {
+  height: calc(100dvh - 4em);
+}
+
+.action i {
+  display: block;
+}
+
+.action {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* --- Selection bar (replaces the header while selecting) ---- */
+#selection-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4em;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  padding: 0.5em;
+  background: var(--blue);
+  color: #fff;
+  box-shadow: 0 0 5px var(--borderPrimary);
+}
+
+#selection-bar .action {
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+#selection-bar .action span {
+  display: none;
+}
+
+#selection-bar .count {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0.75em;
+  font-size: 1.1em;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Selection checkboxes ------------------------------------ */
+#listing .item .select-box {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75em;
+  height: 2.75em;
+  margin: -0.5em 0 -0.5em -0.75em;
+  cursor: pointer;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#listing .item .select-box::before {
+  content: "";
+  box-sizing: border-box;
+  width: 1.35em;
+  height: 1.35em;
+  border-radius: 50%;
+  border: 2px solid var(--textPrimary);
+  opacity: 0.55;
+  transition: 0.1s ease all;
+}
+
+#listing .item .select-box:hover::before {
+  opacity: 1;
+}
+
+#listing .item[aria-selected="true"] .select-box::before,
+#listing .item.header .select-box.all::before {
+  background: #fff;
+  border-color: #fff;
+  opacity: 1;
+}
+
+#listing .item.header .select-box.all::before {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+#listing .item[aria-selected="true"] .select-box::after,
+#listing .item.header .select-box.all::after {
+  content: "check";
+  font-family: "Material Icons";
+  font-feature-settings: "liga";
+  font-size: 1.05em;
+  line-height: 1;
+  position: absolute;
+  color: var(--blue);
+}
+
+#listing .item.header .select-box.all::after {
+  color: #fff;
+}
+
+#listing .item.header .select-box.some::before {
+  border-color: var(--blue);
+  opacity: 1;
+}
+
+/* list view: [checkbox][icon][name size modified] */
+#listing.list .item div:last-of-type {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+}
+
+#listing.list .item.header > div {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+}
+
+#listing.list .item.header {
+  align-items: center;
+}
+
+#listing.list .item.header .name {
+  margin-left: 3em;
+  margin-right: 0;
+}
+
+/* mosaic views: checkbox sits in the card corner */
+#listing.mosaic .item .select-box {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  z-index: 1;
+}
+
+#listing.mosaic .item div:last-of-type {
+  width: calc(100% - 5em);
+  padding-right: 1.5em;
+}
+
+#listing.mosaic.gallery .item div:last-of-type {
+  padding-right: 1em;
+}
+
+#listing.mosaic.gallery .item .select-box::before {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: #fff;
+  opacity: 1;
+}
+
+#listing.mosaic.gallery .item[aria-selected="true"] .select-box::before {
+  background: #fff;
+}
+
+/* long-press must select, not open the browser's own menus */
+#listing .item {
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* disabled, but still on screen */
+.action[disabled] {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* --- Bottom action bar in the listing (phones) --------------- */
+@media (max-width: 736px) {
+  body {
+    padding-bottom: calc(var(--bar-height) + var(--safe-bottom) + 1em);
+  }
+
+  #listing {
+    margin-bottom: 1em;
+  }
+
+  nav {
+    height: 100dvh;
+  }
+
+  #file-selection {
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    height: calc(var(--bar-height) + var(--safe-bottom));
+    padding: 0 0.25em var(--safe-bottom);
+    justify-content: space-around;
+    background: var(--surfacePrimary);
+    border-top: 1px solid var(--divider);
+    box-shadow: 0 0 5px var(--borderPrimary);
+    z-index: 1000;
+  }
+
+  #file-selection .action {
+    flex: 0 1 auto;
+  }
+
+  /* the header "more" menu keeps only folder-level actions */
+  #dropdown .action[disabled] {
+    display: none;
+  }
+
+  /* keep floating cards above the bar */
+  .upload-files .card.floating {
+    bottom: calc(var(--bar-height) + var(--safe-bottom));
+  }
+
+  .Vue-Toastification__container.bottom-center {
+    bottom: calc(var(--bar-height) + var(--safe-bottom));
+  }
+}
+
+/* --- Previewer: fixed header + fixed bar, content in between - */
+#previewer {
+  height: 100dvh;
+}
+
+#previewer .preview {
+  position: absolute;
+  top: 4em;
+  bottom: calc(var(--bar-height) + var(--safe-bottom));
+  left: 0;
+  right: 0;
+  height: auto;
+}
+
+#previewer .pdf {
+  padding-top: 0;
+}
+
+#previewer .preview audio {
+  height: auto;
+  position: absolute;
+  left: 2.5%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+#previewer .vjs-error-display {
+  margin-top: 0;
+}
+
+#preview-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--bar-height) + var(--safe-bottom));
+  padding: 0 0.25em var(--safe-bottom);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: rgb(24, 24, 24);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  z-index: 19999;
+}
+
+#preview-bar .action {
+  color: #fff;
+  flex: 0 1 auto;
+}
+
+#preview-bar .action:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+#preview-bar .action span {
+  display: none;
+}
+
+#preview-bar .action.active i {
+  color: #fff;
+  background: var(--blue);
+}
+
+#preview-bar .action.nav i {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+#preview-bar .divider {
+  flex: 0 0 1px;
+  align-self: stretch;
+  margin: 0.75em 0;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* --- Device settings card ------------------------------------ */
+.device-settings .scale-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+
+.device-settings .scale-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.device-settings .scale-row output {
+  flex: 0 0 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.device-settings .hint {
+  color: var(--textPrimary);
+  font-size: 0.9em;
+  margin-top: 0;
+}
+
+/* nothing inside the previewer may scroll it (focus can do that) */
+#previewer {
+  overflow: clip;
+}
+
+/* --- Bars stay usable at any interface scale ------------------
+ * prev/next are pinned to the edges; the tools between them
+ * scroll sideways if they do not fit.                           */
+#preview-bar {
+  justify-content: space-between;
+  gap: 0.25em;
+}
+
+#preview-bar .action.nav {
+  flex: 0 0 auto;
+}
+
+#preview-bar .tools {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+#preview-bar .tools::-webkit-scrollbar,
+#file-selection::-webkit-scrollbar {
+  display: none;
+}
+
+#preview-bar .tools .action,
+#file-selection .action {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 736px) {
+  #file-selection {
+    justify-content: space-between;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+@media (max-width: 450px) {
+  #listing.list .item.header .name {
+    width: 30%;
+  }
+  #listing.list .item.header .size {
+    width: 25%;
+  }
+  #listing.list .item.header .modified {
+    width: 45%;
+  }
+}
+
+/* --- The action bar exists on every layout -------------------
+ * (on wide screens it sits to the right of the sidebar, so the
+ * selection bar can take over the header without hiding it)    */
+body {
+  padding-bottom: calc(var(--bar-height) + var(--safe-bottom) + 1em);
+}
+
+#file-selection {
+  position: fixed;
+  bottom: 0;
+  left: 16em;
+  right: 0;
+  height: calc(var(--bar-height) + var(--safe-bottom));
+  padding: 0 0.5em var(--safe-bottom);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5em;
+  background: var(--surfacePrimary);
+  border-top: 1px solid var(--divider);
+  box-shadow: 0 0 5px var(--borderPrimary);
+  z-index: 1000;
+}
+
+html[dir="rtl"] #file-selection {
+  left: 0;
+  right: 16em;
+}
+
+#file-selection .action span:not(.counter) {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  #file-selection {
+    left: 10em;
+  }
+  html[dir="rtl"] #file-selection {
+    left: 0;
+    right: 10em;
+  }
+}
+
+@media (max-width: 736px) {
+  #file-selection,
+  html[dir="rtl"] #file-selection {
+    left: 0;
+    right: 0;
+    width: 100%;
+    gap: 0;
+    justify-content: space-between;
+  }
+}
+
+/* short landscape phones: keep the sidebar scrollable above the bar */
+nav {
+  padding-bottom: calc(var(--bar-height) + var(--safe-bottom));
+}

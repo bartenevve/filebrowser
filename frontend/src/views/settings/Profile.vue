@@ -52,6 +52,57 @@
       </form>
     </div>
 
+    <div class="column">
+      <div class="card device-settings">
+        <div class="card-title">
+          <h2>{{ t("settings.deviceSettings") }}</h2>
+        </div>
+
+        <div class="card-content">
+          <p class="hint">{{ t("settings.deviceSettingsHelp") }}</p>
+
+          <h3>{{ t("settings.interfaceScale") }}</h3>
+          <div class="scale-row">
+            <input
+              type="range"
+              name="uiScale"
+              :min="UI_SCALE_MIN"
+              :max="UI_SCALE_MAX"
+              step="5"
+              v-model.number="uiScale"
+            />
+            <output>{{ uiScale }}%</output>
+            <button
+              type="button"
+              class="button button--flat"
+              @click="uiScale = 100"
+            >
+              100%
+            </button>
+          </div>
+
+          <h3>{{ t("settings.mediaRepeat") }}</h3>
+          <select
+            class="input input--block"
+            name="repeatMode"
+            v-model="repeatMode"
+          >
+            <option value="off">{{ t("settings.repeatOff") }}</option>
+            <option value="one">{{ t("settings.repeatOne") }}</option>
+            <option value="all">{{ t("settings.repeatAll") }}</option>
+          </select>
+          <p>
+            <input
+              type="checkbox"
+              name="autoplayMedia"
+              v-model="autoplayMedia"
+            />
+            {{ t("settings.autoplayMedia") }}
+          </p>
+        </div>
+      </div>
+    </div>
+
     <div v-if="!noAuth" class="column">
       <form
         class="card"
@@ -110,6 +161,13 @@ import Languages from "@/components/settings/Languages.vue";
 import { computed, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { authMethod, noAuth } from "@/utils/constants";
+import {
+  uiScale,
+  repeatMode,
+  autoplayMedia,
+  UI_SCALE_MIN,
+  UI_SCALE_MAX,
+} from "@/utils/prefs";
 
 const layoutStore = useLayoutStore();
 const authStore = useAuthStore();

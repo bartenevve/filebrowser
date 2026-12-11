@@ -19,6 +19,9 @@ import relativeTime from "dayjs/plugin/relativeTime";
 import duration from "dayjs/plugin/duration";
 
 import "./css/styles.css";
+// Must come after styles.css: it overrides rules declared there.
+import "./css/fork.css";
+import "@/utils/prefs";
 
 // register dayjs plugins globally
 dayjs.extend(localizedFormat);

@@ -22,6 +22,16 @@
     :data-ext="getExtension(name).toLowerCase()"
     @contextmenu="contextMenu"
   >
+    <span
+      class="select-box"
+      role="checkbox"
+      :aria-checked="isSelected"
+      :aria-label="name"
+      @click.stop="toggleSelect"
+      @mousedown.stop
+      @touchstart.stop
+      @dblclick.stop
+    ></span>
     <div>
       <img
         v-if="!readOnly && type === 'image' && isThumbsEnabled"
@@ -59,6 +69,12 @@ import { useRouter } from "vue-router";
 
 const touches = ref<number>(0);
 
+const touchInput = ref<boolean>(
+  typeof window.matchMedia === "function" &&
+    window.matchMedia("(hover: none) and (pointer: coarse)").matches
+);
+const lastTouchTime = ref<number>(0);
+
 const longPressTimer = ref<number | null>(null);
 const longPressTriggered = ref<boolean>(false);
 const longPressDelay = ref<number>(500);
@@ -90,8 +106,10 @@ const singleClick = computed(
 const isSelected = computed(
   () => fileStore.selected.indexOf(props.index) !== -1
 );
+// Dragging a row on a touch screen fights with long-press selection and
+// scrolling, so drag & drop stays a mouse-only feature.
 const isDraggable = computed(
-  () => !props.readOnly && authStore.user?.perm.rename
+  () => !props.readOnly && authStore.user?.perm.rename && !touchInput.value
 );
 
 const canDrop = computed(() => {
@@ -239,10 +257,48 @@ const drop = async (event: Event) => {
   action(false, false);
 };
 
+const isTouchEvent = (event: Event) =>
+  (event as PointerEvent).pointerType === "touch" ||
+  (event as PointerEvent).pointerType === "pen" ||
+  Date.now() - lastTouchTime.value < 700;
+
+// Checkbox: always adds/removes just this item and keeps the rest.
+const toggleSelect = () => {
+  if (isSelected.value) {
+    fileStore.removeSelected(props.index);
+    if (fileStore.selectedCount === 0) fileStore.multiple = false;
+  } else {
+    fileStore.selected.push(props.index);
+    fileStore.multiple = true;
+  }
+};
+
+// Selects everything between the last selected item and this one.
+const selectRange = () => {
+  const anchor = fileStore.selected[fileStore.selected.length - 1];
+  const from = Math.min(anchor, props.index);
+  const to = Math.max(anchor, props.index);
+  for (let i = from; i <= to; i++) {
+    if (fileStore.selected.indexOf(i) === -1) fileStore.selected.push(i);
+  }
+};
+
 const itemClick = (event: Event | KeyboardEvent) => {
   // If long press was triggered, prevent normal click behavior
   if (longPressTriggered.value) {
     longPressTriggered.value = false;
+    return;
+  }
+
+  const modifier =
+    (event as KeyboardEvent).ctrlKey ||
+    (event as KeyboardEvent).metaKey ||
+    (event as KeyboardEvent).shiftKey;
+
+  // Touch: a tap opens; while selecting, a tap adds/removes the item.
+  if (isTouchEvent(event) && !modifier) {
+    if (fileStore.multiple && fileStore.selectedCount > 0) toggleSelect();
+    else open();
     return;
   }
 
@@ -259,6 +315,12 @@ const itemClick = (event: Event | KeyboardEvent) => {
 
 const contextMenu = (event: MouseEvent) => {
   event.preventDefault();
+  // On touch screens long-press is "select"; the actions live in the
+  // always-visible bar, so no floating menu is needed.
+  if (isTouchEvent(event)) {
+    event.stopPropagation();
+    return;
+  }
   if (
     fileStore.selected.length === 0 ||
     event.ctrlKey ||
@@ -354,10 +416,19 @@ const cancelLongPress = () => {
 };
 
 const handleLongPress = () => {
-  if (singleClick.value) {
-    longPressTriggered.value = true;
-    click(new Event("longpress"));
+  longPressTriggered.value = true;
+  // A click may never follow (e.g. the finger moved after the timer fired).
+  window.setTimeout(() => (longPressTriggered.value = false), 1000);
+
+  if (fileStore.multiple && fileStore.selectedCount > 0) {
+    // Already selecting: long-press extends the selection up to this item.
+    selectRange();
+  } else {
+    if (!fileStore.multiple) fileStore.selected = [];
+    fileStore.multiple = true;
+    if (!isSelected.value) fileStore.selected.push(props.index);
   }
+  navigator.vibrate?.(15);
   cancelLongPress();
 };
 
@@ -372,6 +443,10 @@ const checkMovement = (clientX: number, clientY: number): boolean => {
 
 // Event handlers
 const handleMouseDown = (event: MouseEvent) => {
+  // Touch screens also emit compatibility mouse events after a tap.
+  if (Date.now() - lastTouchTime.value < 700) return;
+  // With a mouse, press-and-hold stays what it was upstream.
+  if (!singleClick.value) return;
   if (event.button === 0) {
     startLongPress(event.clientX, event.clientY);
   }
@@ -386,6 +461,8 @@ const handleMouseLeave = () => {
 };
 
 const handleTouchStart = (event: TouchEvent) => {
+  touchInput.value = true;
+  lastTouchTime.value = Date.now();
   if (event.touches.length === 1) {
     const touch = event.touches[0];
     startLongPress(touch.clientX, touch.clientY);
@@ -393,6 +470,7 @@ const handleTouchStart = (event: TouchEvent) => {
 };
 
 const handleTouchEnd = () => {
+  lastTouchTime.value = Date.now();
   cancelLongPress();
 };
 

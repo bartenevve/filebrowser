@@ -1,12 +1,6 @@
 <template>
-  <div
-    id="previewer"
-    @touchmove.prevent.stop
-    @wheel.prevent.stop
-    @mousemove="toggleNavigation"
-    @touchstart="toggleNavigation"
-  >
-    <header-bar v-if="isPdf || isEpub || isCsv || showNav">
+  <div id="previewer" @touchmove.prevent.stop @wheel.prevent.stop>
+    <header-bar>
       <action icon="close" :label="$t('buttons.close')" @action="close()" />
       <title>{{ name }}</title>
       <action
@@ -15,54 +9,6 @@
         :icon="fullSize ? 'photo_size_select_large' : 'hd'"
         @action="toggleSize"
       />
-
-      <template #actions>
-        <action
-          :disabled="layoutStore.loading"
-          v-if="authStore.user?.perm.rename"
-          icon="mode_edit"
-          :label="$t('buttons.rename')"
-          show="rename"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="isCsv && authStore.user?.perm.modify"
-          icon="edit_note"
-          :label="t('buttons.editAsText')"
-          @action="editAsText"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="authStore.user?.perm.delete"
-          icon="delete"
-          :label="$t('buttons.delete')"
-          @action="deleteFile"
-          id="delete-button"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="authStore.user?.perm.download"
-          icon="file_download"
-          :label="$t('buttons.download')"
-          @action="download"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          v-if="
-            ['image', 'audio', 'video'].includes(fileStore.req?.type || '') &&
-            authStore.user?.perm.download
-          "
-          icon="open_in_new"
-          :label="t('buttons.openDirect')"
-          @action="openDirect"
-        />
-        <action
-          :disabled="layoutStore.loading"
-          icon="info"
-          :label="$t('buttons.info')"
-          show="info"
-        />
-      </template>
     </header-bar>
 
     <div class="loading delayed" v-if="layoutStore.loading">
@@ -113,8 +59,10 @@
           ref="player"
           :src="previewUrl"
           controls
-          :autoplay="autoPlay"
+          :autoplay="autoPlay || autoplayMedia"
+          :loop="repeatMode === 'one'"
           @play="autoPlay = true"
+          @ended="onMediaEnded"
         ></audio>
         <VideoPlayer
           v-else-if="fileStore.req?.type == 'video'"
@@ -122,6 +70,8 @@
           :source="previewUrl"
           :subtitles="subtitles"
           :options="videoOptions"
+          :loop="repeatMode === 'one'"
+          @ended="onMediaEnded"
         >
         </VideoPlayer>
         <object v-else-if="isPdf" class="pdf" :data="previewUrl"></object>
@@ -153,26 +103,77 @@
       </div>
     </template>
 
-    <button
-      @click="prev"
-      @mouseover="hoverNav = true"
-      @mouseleave="hoverNav = false"
-      :class="{ hidden: !hasPrevious || !showNav }"
-      :aria-label="$t('buttons.previous')"
-      :title="$t('buttons.previous')"
-    >
-      <i class="material-icons">chevron_left</i>
-    </button>
-    <button
-      @click="next"
-      @mouseover="hoverNav = true"
-      @mouseleave="hoverNav = false"
-      :class="{ hidden: !hasNext || !showNav }"
-      :aria-label="$t('buttons.next')"
-      :title="$t('buttons.next')"
-    >
-      <i class="material-icons">chevron_right</i>
-    </button>
+    <!-- Always on screen: navigation + file actions -->
+    <div id="preview-bar">
+      <action
+        class="nav"
+        icon="chevron_left"
+        :disabled="!hasPrevious"
+        :label="$t('buttons.previous')"
+        @action="prev"
+      />
+      <div class="tools" @touchmove.stop>
+        <action
+          v-if="isMedia"
+          :class="{ active: repeatMode !== 'off' }"
+          :icon="repeatMode === 'one' ? 'repeat_one' : 'repeat'"
+          :label="repeatLabel"
+          @action="cycleRepeat"
+        />
+        <action
+          :disabled="layoutStore.loading"
+          v-if="authStore.user?.perm.rename"
+          icon="mode_edit"
+          :label="$t('buttons.rename')"
+          show="rename"
+        />
+        <action
+          :disabled="layoutStore.loading"
+          v-if="isCsv && authStore.user?.perm.modify"
+          icon="edit_note"
+          :label="t('buttons.editAsText')"
+          @action="editAsText"
+        />
+        <action
+          :disabled="layoutStore.loading"
+          v-if="authStore.user?.perm.delete"
+          icon="delete"
+          :label="$t('buttons.delete')"
+          @action="deleteFile"
+          id="delete-button"
+        />
+        <action
+          :disabled="layoutStore.loading"
+          v-if="authStore.user?.perm.download"
+          icon="file_download"
+          :label="$t('buttons.download')"
+          @action="download"
+        />
+        <action
+          :disabled="layoutStore.loading"
+          v-if="
+            ['image', 'audio', 'video'].includes(fileStore.req?.type || '') &&
+            authStore.user?.perm.download
+          "
+          icon="open_in_new"
+          :label="t('buttons.openDirect')"
+          @action="openDirect"
+        />
+        <action
+          :disabled="layoutStore.loading"
+          icon="info"
+          :label="$t('buttons.info')"
+          show="info"
+        />
+      </div>
+      <action
+        class="nav"
+        icon="chevron_right"
+        :disabled="!hasNext"
+        :label="$t('buttons.next')"
+        @action="next"
+      />
+    </div>
     <link rel="prefetch" :href="previousRaw" />
     <link rel="prefetch" :href="nextRaw" />
   </div>
@@ -188,7 +189,6 @@ import { files as api } from "@/api";
 import { createURL } from "@/api/utils";
 import { resizePreview } from "@/utils/constants";
 import url from "@/utils/url";
-import { throttle } from "lodash-es";
 import HeaderBar from "@/components/header/HeaderBar.vue";
 import Action from "@/components/header/Action.vue";
 import ExtendedImage from "@/components/files/ExtendedImage.vue";
@@ -199,7 +199,9 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { Rendition } from "epubjs";
 import { getTheme } from "@/utils/theme";
+import { repeatMode, autoplayMedia, nextRepeatMode } from "@/utils/prefs";
 import { useI18n } from "vue-i18n";
+import { POSITION, useToast } from "vue-toastification";
 
 // CSV file size limit for preview (5MB)
 // Prevents browser memory issues with large files
@@ -256,16 +258,14 @@ const nextLink = ref<string>("");
 const listing = ref<ResourceItem[] | null>(null);
 const name = ref<string>("");
 const fullSize = ref<boolean>(false);
-const showNav = ref<boolean>(true);
-const navTimeout = ref<null | number>(null);
-const hoverNav = ref<boolean>(false);
 const autoPlay = ref<boolean>(false);
 const previousRaw = ref<string>("");
 const nextRaw = ref<string>("");
 const csvContent = ref<ArrayBuffer | string>("");
 const csvError = ref<string>("");
 
-const player = ref<HTMLVideoElement | HTMLAudioElement | null>(null);
+// <audio> element or the VideoPlayer component, depending on the file.
+const player = ref<any>(null);
 
 const $showError = inject<IToastError>("$showError")!;
 
@@ -326,12 +326,66 @@ const subtitles = computed(() => {
 });
 
 const videoOptions = computed(() => {
-  return { autoplay: autoPlay.value };
+  return { autoplay: autoPlay.value || autoplayMedia.value };
 });
+
+const playable: ResourceType[] = ["video", "audio"];
+
+const isMedia = computed(() =>
+  playable.includes(fileStore.req?.type as ResourceType)
+);
+
+const repeatLabel = computed(() =>
+  repeatMode.value === "one"
+    ? t("buttons.repeatOne")
+    : repeatMode.value === "all"
+      ? t("buttons.repeatAll")
+      : t("buttons.repeatOff")
+);
+
+const $showInfo = useToast();
+
+const cycleRepeat = () => {
+  repeatMode.value = nextRepeatMode(repeatMode.value);
+  $showInfo.clear();
+  $showInfo.info(repeatLabel.value, {
+    timeout: 1500,
+    closeButton: false,
+    position: POSITION.BOTTOM_CENTER,
+  });
+};
+
+// "Repeat one" is handled by the players themselves (loop). Here we only
+// handle "repeat folder": continue with the next video/audio file and wrap
+// around after the last one.
+const onMediaEnded = () => {
+  if (repeatMode.value !== "all") return;
+
+  const items = (listing.value ?? []).filter((item) =>
+    playable.includes(item.type)
+  );
+  const current = items.findIndex((item) => item.name === name.value);
+  const target = items[(current + 1) % items.length];
+
+  if (!target || current === -1 || target.name === name.value) {
+    // Only one playable file here: start it again.
+    if (typeof player.value?.replay === "function") player.value.replay();
+    else if (player.value?.play) {
+      player.value.currentTime = 0;
+      player.value.play();
+    }
+    return;
+  }
+
+  keepPlaying = true;
+  autoPlay.value = true;
+  router.replace({ path: target.url });
+};
+
+let keepPlaying = false;
 
 watch(route, () => {
   updatePreview();
-  toggleNavigation();
 });
 
 // Specify hooks
@@ -370,12 +424,12 @@ const deleteFile = () => {
 };
 
 const prev = () => {
-  hoverNav.value = false;
+  if (!hasPrevious.value) return;
   router.replace({ path: previousLink.value });
 };
 
 const next = () => {
-  hoverNav.value = false;
+  if (!hasNext.value) return;
   router.replace({ path: nextLink.value });
 };
 
@@ -403,7 +457,9 @@ const key = (event: KeyboardEvent) => {
   }
 };
 const updatePreview = async () => {
-  if (player.value && player.value.paused && !player.value.ended) {
+  if (keepPlaying) {
+    keepPlaying = false;
+  } else if (player.value && player.value.paused && !player.value.ended) {
     autoPlay.value = false;
   }
 
@@ -475,19 +531,6 @@ const prefetchUrl = (item: ResourceItem) => {
 };
 
 const toggleSize = () => (fullSize.value = !fullSize.value);
-
-const toggleNavigation = throttle(function () {
-  showNav.value = true;
-
-  if (navTimeout.value) {
-    clearTimeout(navTimeout.value);
-  }
-
-  navTimeout.value = window.setTimeout(() => {
-    showNav.value = false || hoverNav.value;
-    navTimeout.value = null;
-  }, 1500);
-}, 500);
 
 const close = () => {
   const uri = url.removeLastDir(route.path) + "/";
