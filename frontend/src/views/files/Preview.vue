@@ -137,7 +137,13 @@ import ExtendedImage from "@/components/files/ExtendedImage.vue";
 import VideoPlayer from "@/components/files/VideoPlayer.vue";
 import CsvViewer from "@/components/files/CsvViewer.vue";
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  useRoute,
+  useRouter,
+} from "vue-router";
+import type { RouteLocationNormalized } from "vue-router";
 import { repeatMode, autoplayMedia } from "@/utils/prefs";
 import { useI18n } from "vue-i18n";
 
@@ -321,7 +327,9 @@ onMounted(async () => {
   updatePreview();
 });
 
-onBeforeUnmount(() => window.removeEventListener("keydown", key));
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", key);
+});
 
 // Specify methods
 const deleteFile = () => {
@@ -459,10 +467,53 @@ const prefetchUrl = (item: ResourceItem) => {
 
 const toggleSize = () => (fullSize.value = !fullSize.value);
 
+// Closing returns to the history entry of the folder the file was opened
+// from, so the browser/Android "back" button and the close button do the
+// same thing and "back" never reopens a file that was just closed.
 const close = () => {
   const uri = url.removeLastDir(route.path) + "/";
-  router.push({ path: uri });
+  const samePath = (a: string, b: string) => {
+    const norm = (v: string) => {
+      const path = v.split(/[?#]/)[0].replace(/\/+$/, "");
+      try {
+        return decodeURIComponent(path);
+      } catch {
+        return path;
+      }
+    };
+    return norm(a) === norm(b);
+  };
+
+  const previous = window.history.state?.back;
+  if (typeof previous === "string" && samePath(previous, uri)) {
+    router.back();
+  } else {
+    // Opened by a direct link: there is no folder entry to go back to.
+    router.replace({ path: uri });
+  }
 };
+
+// "Back" first dismisses whatever is open on top of the preview. Only real
+// history navigation is intercepted: on back/forward the browser has already
+// moved, so history.state describes the target entry; on a programmatic
+// push/replace it still describes the page being left.
+const dismissOnBack = (to: RouteLocationNormalized) => {
+  if (window.history.state?.current !== to.fullPath) return;
+
+  if (menuOpen.value) {
+    menuOpen.value = false;
+    return false;
+  }
+  if (layoutStore.currentPrompt !== null) {
+    layoutStore.closeHovers();
+    return false;
+  }
+};
+
+// Folder and file share one route record, so leaving the preview for its
+// folder is an "update"; leaving the files section is a "leave".
+onBeforeRouteUpdate(dismissOnBack);
+onBeforeRouteLeave(dismissOnBack);
 
 const download = () => window.open(downloadUrl.value);
 const openDirect = () => window.open(directUrl.value);
