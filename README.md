@@ -1,3 +1,19 @@
+> [!NOTE]
+>
+> **This is an unofficial fork** of [filebrowser/filebrowser](https://github.com/filebrowser/filebrowser) and is not affiliated with or endorsed by the File Browser project. It is based on upstream `master` at commit `833d908`; all changes are in the frontend (`frontend/`), the Go backend is unmodified.
+>
+> Changes in this fork:
+>
+> - **Mobile scale.** Browser page zoom is locked so fixed controls cannot slide off screen; a per-device "Interface scale" setting (80–200%) replaces it.
+> - **Always-visible actions.** File actions sit in a fixed bottom bar in the listing; unavailable ones are dimmed instead of hidden.
+> - **Preview.** Close button on top; previous, delete, a "more" menu (rename, download, view raw, image quality) and next at the bottom, with larger buttons.
+> - **Selection.** A checkbox on every item, select-all, long-press to select a range. On touch screens a tap selects and a double tap opens (or a single tap, with "single click" enabled in the profile).
+> - **Media.** Repeat mode (off / this file / whole folder) and autoplay, set per device in the profile settings.
+> - **Accessibility.** Keyboard access and visible focus for the new controls, contrast fixes.
+> - **Dependencies.** Vulnerable frontend packages updated; the EPUB reader was removed.
+>
+> Licensed under the [Apache License 2.0](LICENSE), same as upstream. The upstream notice below still applies: this fork carries no security fixes for the backend.
+
 > [!WARNING]
 > 
 > **File Browser is archived on 2026-09-01**. The last planned release has already shipped. There will be no further releases, bug fixes, or security fixes.   
